@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>LCD pusula</title>
+<meta name="claude:search" content="Telefonun manyetik sensörüyle çalışan dijital pusula. Dağcı saati görünümünde: turuncu kayış, siyah sekizgen kasa, bakır tonlu çift katmanlı LCD. Yönü derece ve 16 ana/ara yön olarak gösterir, 60 saniye ölçer, yön belleği ve manyetik sapma düzeltmesi vardır. Compass, outdoor watch, bearing.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2801e" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1d1f" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pusula">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;600;700&display=swap" crossorigin>
+<style>
+:root{color-scheme:light dark;
+  --strap:light-dark(#f2801e,#1c1d1f);--ink:light-dark(#1b1008,#f4ece6);
+  --btn:light-dark(#1c1d1f,#f2801e);--btn-ink:light-dark(#fff,#1b1008);
+  --groove:light-dark(#d9680c,#2a2c2f);
+  --resin:#26282b;--orange:#ff8a2a;
+  --lcd:light-dark(#d3a08a,#b98570);--lcd-ink:#24130f;--violet:#3c2aa6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--strap);color:var(--ink);font:500 17px/1.4 "Saira Semi Condensed","Roboto Condensed","Arial Narrow",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{height:100svh;min-height:min-content;display:grid;grid-template:"text" auto "watch" minmax(230px,1fr) "keys" auto/minmax(0,1fr);gap:10px;justify-items:center;
+  padding:calc(18px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#text{grid-area:text;width:100%;max-width:440px;min-height:112px}
+h1{font-size:clamp(34px,10.5vw,46px);line-height:1.05;font-weight:700;margin:0 0 6px;text-wrap:balance}
+h1.guide{font-size:clamp(29px,8.6vw,42px)}
+#text p{margin:0}
+#goal{font-weight:700;white-space:pre-line}
+#watch{grid-area:watch;width:100%;height:100%;max-width:520px;display:block;overflow:visible;touch-action:manipulation}
+#keys{grid-area:keys;width:100%;max-width:440px;display:flex;flex-wrap:wrap;gap:10px}
+#keys button{flex:1 1 0;padding-inline:6px;white-space:nowrap}#keys .main,#keys #demo,#lead{flex-basis:100%}
+#lead{display:flex;gap:2px;margin:0;font-weight:600}#lead label{flex:1;display:grid;place-items:center;min-height:46px;cursor:pointer;box-shadow:inset 0 0 0 2px currentColor}
+#lead input{position:absolute;opacity:0}#lead label:has(:checked){background:var(--ink);color:var(--strap);box-shadow:none}#lead label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:2px}
+button,select,input{font:inherit;color:inherit}
+button{min-height:50px;border:0;padding:8px 14px;cursor:pointer;font-weight:600;background:transparent;box-shadow:inset 0 0 0 2px currentColor;
+  clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);
+  background-image:linear-gradient(135deg,currentColor 8.4px,transparent 0),linear-gradient(-135deg,currentColor 8.4px,transparent 0),linear-gradient(45deg,currentColor 8.4px,transparent 0),linear-gradient(-45deg,currentColor 8.4px,transparent 0)}
+button:active{transform:translateY(1px)}
+button:focus-visible{outline:3px solid currentColor;outline-offset:-9px}
+button:disabled{opacity:.45;cursor:default}
+.main{min-height:62px;font-size:21px;font-weight:700;background:var(--btn);color:var(--btn-ink);box-shadow:none}
+.main:focus-visible{outline-color:var(--btn-ink)}
+[hidden]{display:none!important}
+
+/* Saat */
+.ring text{fill:#e9e7e4;font-weight:700;font-size:20px;text-anchor:middle}
+.ring .n{fill:var(--orange);font-size:25px}
+.ring .t{stroke:#8d9196;stroke-width:1.6}.ring .t2{stroke:#e9e7e4;stroke-width:2.6}
+.lower,.shade{color:var(--lcd-ink)}
+.s{fill:currentColor;opacity:.055}.s.on{opacity:1}
+.shade .s{opacity:0}.shade{opacity:.15}
+.lbl{fill:currentColor;font-weight:700;font-size:15px;opacity:.09}.lbl.on{opacity:1}
+.upper{mix-blend-mode:multiply;opacity:.84}
+.blade{fill:var(--violet)}.mark{fill:none;stroke:var(--violet);stroke-width:3.4;stroke-linejoin:round}
+.fill{mix-blend-mode:multiply}.fill .s{color:var(--violet);opacity:0}.fill .s.on{opacity:.36}
+.off{display:none}
+
+/* Ayarlar */
+dialog{width:100%;max-width:520px;max-height:92svh;margin:auto auto 0;border:0;padding:22px max(20px,env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:#26282b;color:#f4ece6;overflow-y:auto}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:28px;line-height:1.1;margin:0 0 14px}
+fieldset{border:0;padding:0;margin:0 0 20px}
+legend,.lab{font-weight:700;font-size:18px;padding:0;margin:0 0 8px;display:block}
+.hint{color:#c9c3bd;font-size:15px;margin:8px 0 0}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opts label{display:grid;place-items:center;min-height:48px;background:#3a3d41;cursor:pointer;font-weight:600;text-align:center;padding:4px 8px}
+.opts input{position:absolute;opacity:0}
+.opts label:has(:checked){background:var(--orange);color:#1b1008}
+.opts label:has(:focus-visible){outline:3px solid #fff;outline-offset:2px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+select,input[type=number]{width:100%;min-height:48px;padding:6px 12px;background:#3a3d41;border:0;border-radius:0;font-size:17px}
+select:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline-offset:1px}
+.sw{display:flex;gap:14px;align-items:center;min-height:48px;cursor:pointer;font-weight:700;font-size:18px}
+.sw input{width:26px;height:26px;accent-color:var(--orange);flex:none;margin:0}
+dialog button{width:100%}
+dialog .main{background:var(--orange);color:#1b1008}
+
+@media (min-width:760px),(orientation:landscape) and (max-height:520px){
+  main{grid-template:"watch text" 1fr "watch keys" 1fr/minmax(0,1.15fr) minmax(0,1fr);column-gap:clamp(20px,5vw,72px);max-width:1240px;margin:auto}
+  #text{align-self:end}#keys{align-self:start}
+  #watch{max-width:640px;justify-self:end}#text{min-height:0!important}
+  #text,#keys{justify-self:start}
+}
+@media (orientation:landscape) and (max-height:520px){h1{font-size:32px}main{padding-block:10px}#text{min-height:0}}
+</style>
+</head>
+<body>
+<main>
+  <section id="text">
+    <h1 id="dir">Pusula hazır</h1>
+    <p id="info">Telefonu avucunda yatay tut ve başlat. Ölçüm 60 saniye sürer.</p>
+    <p id="goal"></p>
+  </section>
+
+  <svg id="watch" viewBox="0 0 400 400" role="img" aria-label="LCD pusula ekranı">
+    <defs>
+      <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4d51"/><stop offset=".12" stop-color="#303336"/><stop offset="1" stop-color="#17181a"/></linearGradient>
+      <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3f4f5"/><stop offset=".45" stop-color="#8b9095"/><stop offset=".6" stop-color="#5a5e63"/><stop offset="1" stop-color="#d5d8da"/></linearGradient>
+      <linearGradient id="g3" x1=".1" y1="0" x2=".75" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".34" stop-color="#fff" stop-opacity=".08"/><stop offset=".35" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      <radialGradient id="g4"><stop offset=".86" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient>
+      <pattern id="grip" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0H7M0 0V7" stroke="#000" stroke-opacity=".5" stroke-width="2.4"/></pattern>
+      <clipPath id="glass"><circle cx="200" cy="200" r="139"/></clipPath>
+    </defs>
+    <!-- kasa -->
+    <path d="M92 -6H308L320 20H80ZM92 406H308L320 380H80Z" fill="#17181a"/>
+    <path d="M118 2H282L398 118V282L282 398H118L2 282V118Z" fill="#0e0f10"/>
+    <path d="M120 6H280L394 120V280L280 394H120L6 280V120Z" fill="url(#g1)"/>
+    <path d="M120 6H280L394 120V280L280 394H120L6 280V120Z" fill="url(#grip)"/>
+    <circle cx="200" cy="200" r="190" fill="#0e0f10"/>
+    <!-- dönen halka -->
+    <g class="ring" id="ring"></g>
+    <circle cx="200" cy="200" r="144" fill="none" stroke="url(#g2)" stroke-width="7"/>
+    <!-- LCD -->
+    <circle cx="200" cy="200" r="140" fill="var(--lcd)"/>
+    <g clip-path="url(#glass)">
+      <use href="#lowerIn" class="shade" id="shade"/>
+      <g class="lower"><g id="lowerIn"></g></g>
+      <g class="fill" id="fill"></g>
+      <g id="par"><g class="upper off" id="upper">
+        <use href="#hands" id="handShade" opacity=".16"/>
+        <g id="hands"></g>
+      </g></g>
+      <circle cx="200" cy="200" r="140" fill="url(#g4)"/>
+      <circle cx="200" cy="200" r="140" fill="url(#g3)"/>
+    </g>
+    <!-- sabit bakış işareti -->
+    <path d="M200 19L188 -3H212Z" fill="var(--orange)" stroke="#0e0f10" stroke-width="3" stroke-linejoin="round"/>
+  </svg>
+
+  <div id="keys">
+    <fieldset id="lead" aria-label="Nereye yönlendirsin?" hidden>
+      <label><input type="radio" name="lead" value="spot">Kayıtlı yere</label>
+      <label><input type="radio" name="lead" value="target">Hedef yöne</label>
+    </fieldset>
+    <button class="main" id="go">Pusulayı başlat</button>
+    <button id="save" disabled>Yönü kaydet</button>
+    <button id="spot">Yeri kaydet</button>
+    <button id="cfg">Ayarlar</button>
+    <button id="demo" hidden>Örnek gösterim</button>
+  </div>
+</main>
+
+<dialog id="sheet" aria-labelledby="sh">
+  <h2 id="sh">Ayarlar</h2>
+  <fieldset>
+    <legend>Hangi kuzey?</legend>
+    <div class="opts">
+      <label><input type="radio" name="north" value="m" id="nm">Manyetik kuzey</label>
+      <label><input type="radio" name="north" value="t" id="nt">Gerçek kuzey</label>
+    </div>
+    <p class="hint">Harita ile çalışırken gerçek kuzeyi seç. Pusula iğnesi gibi okumak için manyetik kalsın.</p>
+  </fieldset>
+  <fieldset id="declBox">
+    <legend>Manyetik sapma</legend>
+    <select id="city" aria-label="Sapmayı hesaplamak için il"></select>
+    <div class="row">
+      <input type="number" id="decl" min="0" max="180" step="0.1" inputmode="decimal" aria-label="Sapma, derece">
+      <select id="ew" aria-label="Sapma yönü"><option value="1">Doğu</option><option value="-1">Batı</option></select>
+    </div>
+    <button id="gps" style="margin-top:8px">Konumumdan hesapla</button>
+    <p class="hint" id="declMsg"></p>
+  </fieldset>
+  <fieldset>
+    <label class="lab" for="target">Hedef yön (0–359°)</label>
+    <input type="number" id="target" min="0" max="359" step="1" inputmode="numeric" placeholder="Boş: hedef yok">
+    <p class="hint">Haritadan okuduğun dereceyi yazabilirsin. Seçili kuzeye göredir.</p>
+  </fieldset>
+  <fieldset id="spotBox">
+    <legend>Kayıtlı yer</legend>
+    <p id="spotInfo" style="margin:0"></p>
+    <p class="hint">Kuş uçuşu yönü gösterir; uçurumu, dereyi ve patikayı bilmez. Dağda yanında harita ve yedek pil bulundur.</p>
+  </fieldset>
+  <fieldset>
+    <label class="sw"><input type="checkbox" id="cont">Sürekli ölçüm</label>
+    <p class="hint">Açıkken 60 saniyede durmaz, pili daha hızlı bitirir.</p>
+    <label class="sw"><input type="checkbox" id="auto">Açılınca kendiliğinden başlat</label>
+    <p class="hint">Telefon izin vermezse başlat düğmesine bir kez dokunman gerekir.</p>
+  </fieldset>
+  <fieldset>
+    <legend>Yön yanlış mı?</legend>
+    <p class="hint">Telefonu havada birkaç kez 8 çizer gibi döndür; sensör kendini kalibre eder. Mıknatıslı kılıfı çıkar, arabadan ve metal yüzeylerden uzaklaş.</p>
+  </fieldset>
+  <button class="main" id="close">Tamam</button>
+</dialog>
+
+<dialog id="ask" aria-labelledby="askT">
+  <h2 id="askT"></h2>
+  <p id="askP" style="margin:0 0 18px"></p>
+  <button class="main" id="askNo">Vazgeç</button>
+  <button id="askYes" style="margin-top:10px"></button>
+</dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i), R=Math.PI/180, mod=a=>((a%360)+360)%360, diff=a=>mod(a+180)-180;
+const nf=(x,d=1)=>x.toLocaleString('tr-TR',{maximumFractionDigits:d,minimumFractionDigits:d});
+
+/* ---------- Yön adları ---------- */
+const SHORT='K KKD KD DKD D DGD GD GGD G GGB GB BGB B BKB KB KKB'.split(' ');
+const LONG=['Kuzey','Kuzey-kuzeydoğu','Kuzeydoğu','Doğu-kuzeydoğu','Doğu','Doğu-güneydoğu','Güneydoğu','Güney-güneydoğu','Güney','Güney-güneybatı','Güneybatı','Batı-güneybatı','Batı','Batı-kuzeybatı','Kuzeybatı','Kuzey-kuzeybatı'];
+const sector=h=>Math.round(mod(h)/22.5)%16;
+
+/* ---------- Dünya Manyetik Modeli (NOAA WMM2025, 2025–2030) ---------- */
+const WMM=/*WMM*/{g:[0,-29351.8,-1410.8,-2556.6,2951.1,1649.3,1361,-2404.1,1243.8,453.6,895,799.5,55.7,-281.1,12.1,-233.2,368.9,187.2,-138.7,-142,20.9,64.4,63.8,76.9,-115.7,-40.9,14.9,-60.7,79.5,-77,-8.8,59.3,15.8,2.5,-11.1,14.2,23.2,10.8,-17.5,2,-21.7,16.9,15,-16.8,.9,4.6,7.8,3,-.2,-2.5,-13.1,2.4,8.6,-8.7,-12.9,-1.3,-6.4,.2,2,-1,-.6,-.9,1.5,.9,-2.7,-3.9,2.9,-1.5,-2.5,2.4,-.6,-.1,-.6,-.1,1.1,-1,-.2,2.6,-2,-.2,.3,1.2,-1.3,.6,.6,.5,-.1,-.4,-.2,-1.3,-.7],
+h:[0,0,4545.4,0,-3133.6,-815.1,0,-56.6,237.5,-549.5,0,278.6,-133.9,212,-375.6,0,45.4,220.2,-122.9,43,106.1,0,-18.4,16.8,48.8,-59.8,10.9,72.7,0,-48.9,-14.4,-1,23.4,-7.4,-25.1,-2.3,0,7.1,-12.6,11.4,-9.7,12.7,.7,-5.2,3.9,0,-24.8,12.2,8.3,-3.3,-5.2,7.2,-.6,.8,10,0,3.3,0,2.4,5.3,-9.1,.4,-4.2,-3.8,.9,-9.1,0,0,2.9,-.6,.2,.5,-.3,-1.2,-1.7,-2.9,-1.8,-2.3,0,-1.3,.7,1,-1.4,0,.6,-.1,.8,.1,-1,.1,.2],
+dg:[0,12,9.7,-11.6,-5.2,-8,-1.3,-4.2,.4,-15.6,-1.6,-2.4,-6,5.6,-7,.6,1.4,0,.6,2.2,.9,-.2,-.4,.9,1.2,-.9,.3,.9,0,-.1,-.1,.5,-.1,-.8,-.8,.8,-.1,.2,0,.5,-.1,.3,.2,0,.2,0,-.1,.1,.3,-.3,0,.3,-.1,.1,-.1,.1,0,.1,.1,0,-.3,0,-.1,-.1,0,0,0,0,0,0,0,-.1,0,0,-.1,-.1,-.1,-.1,0,0,0,0,0,0,.1,0,0,0,-.1,0,-.1],
+dh:[0,0,-21.5,0,-27.7,-12.1,0,4,-.3,-4.1,0,-1.1,4.1,1.6,-4.4,0,-.5,2.2,.4,1.7,1.9,0,.3,-1.6,-.4,.9,.7,.9,0,.6,.5,-.8,0,-1,.6,-.2,0,-.2,.5,-.4,.4,-.5,-.6,.3,.2,0,-.3,.3,-.3,.3,.2,-.1,-.2,.4,.1,0,0,0,-.2,.1,-.1,.1,0,-.1,.2,0,0,0,.1,0,.1,0,0,.1,0,0,0,0,0,0,0,-.1,.1,0,0,0,0,0,0,0,-.1]}/*END*/;
+function declination(lat,lon,year,alt=0){
+  const t=Math.min(year,2030)-2025, f=1/298.257223563, e2=f*(2-f), la=lat*R, lo=lon*R;
+  const rc=6378.137/Math.sqrt(1-e2*Math.sin(la)**2), p=(rc+alt)*Math.cos(la), z=(rc*(1-e2)+alt)*Math.sin(la);
+  const r=Math.hypot(p,z), c=z/r, s=Math.max(p/r,1e-9), q=6371.2/r, P=[[1]], D=[[0]];
+  let X=0,Y=0,Z=0;
+  for(let n=1;n<=12;n++){
+    P[n]=[];D[n]=[];
+    for(let m=0;m<=n;m++){
+      if(m===n){const k=n===1?1:Math.sqrt((2*n-1)/(2*n));P[n][m]=k*s*P[n-1][n-1];D[n][m]=k*(s*D[n-1][n-1]+c*P[n-1][n-1]);}
+      else{const a=2*n-1,b=Math.sqrt((n-1)**2-m*m),d=Math.sqrt(n*n-m*m),p2=m<=n-2?P[n-2][m]:0,d2=m<=n-2?D[n-2][m]:0;
+        P[n][m]=(a*c*P[n-1][m]-b*p2)/d;D[n][m]=(a*(c*D[n-1][m]-s*P[n-1][m])-b*d2)/d;}
+      const i=n*(n+1)/2+m, g=WMM.g[i]+t*WMM.dg[i], h=WMM.h[i]+t*WMM.dh[i], C=Math.cos(m*lo), S=Math.sin(m*lo), k=q**(n+2);
+      X+=k*(g*C+h*S)*D[n][m];Y+=k*m*(g*S-h*C)*P[n][m]/s;Z-=k*(n+1)*(g*C+h*S)*P[n][m];
+    }
+  }
+  const w=Math.asin(c)-la;
+  return Math.atan2(Y,X*Math.cos(w)-Z*Math.sin(w))/R;
+}
+const yearNow=()=>{const d=new Date(),y=d.getFullYear();return y+(d-new Date(y,0,1))/(new Date(y+1,0,1)-new Date(y,0,1))};
+const CITY=`Adana 37 35.3|Adıyaman 37.8 38.3|Afyonkarahisar 38.8 30.5|Ağrı 39.7 43.1|Aksaray 38.4 34|Amasya 40.7 35.8|Ankara 39.9 32.9|Antalya 36.9 30.7|Ardahan 41.1 42.7|Artvin 41.2 41.8|Aydın 37.8 27.8|Balıkesir 39.6 27.9|Bartın 41.6 32.3|Batman 37.9 41.1|Bayburt 40.3 40.2|Bilecik 40.1 30|Bingöl 38.9 40.5|Bitlis 38.4 42.1|Bolu 40.7 31.6|Burdur 37.7 30.3|Bursa 40.2 29.1|Çanakkale 40.2 26.4|Çankırı 40.6 33.6|Çorum 40.5 34.9|Denizli 37.8 29.1|Diyarbakır 37.9 40.2|Düzce 40.8 31.2|Edirne 41.7 26.6|Elazığ 38.7 39.2|Erzincan 39.7 39.5|Erzurum 39.9 41.3|Eskişehir 39.8 30.5|Gaziantep 37.1 37.4|Giresun 40.9 38.4|Gümüşhane 40.5 39.5|Hakkâri 37.6 43.7|Hatay 36.2 36.2|Iğdır 39.9 44|Isparta 37.8 30.6|İstanbul 41 29|İzmir 38.4 27.1|Kahramanmaraş 37.6 36.9|Karabük 41.2 32.6|Karaman 37.2 33.2|Kars 40.6 43.1|Kastamonu 41.4 33.8|Kayseri 38.7 35.5|Kırıkkale 39.8 33.5|Kırklareli 41.7 27.2|Kırşehir 39.1 34.2|Kilis 36.7 37.1|Kocaeli 40.8 29.9|Konya 37.9 32.5|Kütahya 39.4 30|Malatya 38.4 38.3|Manisa 38.6 27.4|Mardin 37.3 40.7|Mersin 36.8 34.6|Muğla 37.2 28.4|Muş 38.7 41.5|Nevşehir 38.6 34.7|Niğde 38 34.7|Ordu 41 37.9|Osmaniye 37.1 36.2|Rize 41 40.5|Sakarya 40.8 30.4|Samsun 41.3 36.3|Siirt 37.9 41.9|Sinop 42 35.2|Sivas 39.7 37|Şanlıurfa 37.2 38.8|Şırnak 37.5 42.5|Tekirdağ 41 27.5|Tokat 40.3 36.6|Trabzon 41 39.7|Tunceli 39.1 39.5|Uşak 38.7 29.4|Van 38.5 43.4|Yalova 40.7 29.3|Yozgat 39.8 34.8|Zonguldak 41.5 31.8`
+  .split('|').map(x=>{const[n,a,o]=x.split(' ');return{n,a:+a,o:+o}});
+
+/* ---------- Kayıtlı ayarlar ---------- */
+const KEY='lcd-pusula-1';
+const cfg={north:'m',decl:0,place:'',target:null,spot:null,cont:false,auto:true,used:false,lead:'spot'}; // target: manyetik derece, spot: {lat,lon,acc,t}
+try{Object.assign(cfg,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg));return true}catch{return false}};
+const shift=()=>cfg.north==='t'?cfg.decl:0;
+
+/* ---------- LCD çizimi ---------- */
+const poly=(pts,x,y)=>`<path class="s" d="M${pts.map(p=>(x+p[0]).toFixed(1)+' '+(y+p[1]).toFixed(1)).join('L')}Z"/>`;
+function seg7(x,y,w,h,t,g=1){ // a b c d e f g
+  const m=h/2,f=[[0,g],[t,t+g],[t,m-t/2-g],[t/2,m-g/2],[0,m-g-1]],mx=p=>p.map(q=>[w-q[0],q[1]]),my=p=>p.map(q=>[q[0],h-q[1]]);
+  const a=[[g,0],[w-g,0],[w-t-g,t],[t+g,t]];
+  return [a,mx(f),mx(my(f)),my(a),my(f),f,[[t/2+g,m],[t+g,m-t/2],[w-t-g,m-t/2],[w-t/2-g,m],[w-t-g,m+t/2],[t+g,m+t/2]]].map(p=>poly(p,x,y)).join('');
+}
+const box=(x,y,w,h)=>`<rect class="s" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+const DIG=[63,6,91,79,102,109,125,7,127,111];
+const FONT={' ':'0000000000',K:'7f08142241',D:'7f4141221c',G:'3e4149497a',B:'7f49494936',P:'7f09090906',Z:'6151494543',T:'01017f0101',S:'4649494931',A:'7e1111117e','Ç':'1e21612112',E:'7f49494941',C:'3e41414122',U:'3f4040403f',Y:'0708700807',I:'00417f4100',M:'7f020c027f',
+  0:'3e5149453e',1:'00427f4000',2:'4261514946',3:'2141454b31',4:'1814127f10',5:'2745454539',6:'3c4a494930',7:'0171090503',8:'3649494936',9:'064949291e'};
+{
+  let s='<g id="cnt">';
+  for(let i=0;i<60;i++)s+=`<rect class="s" x="198" y="66" width="4" height="8" transform="rotate(${i*6} 200 200)"/>`;
+  s+='</g><rect x="143" y="93" width="114" height="33" rx="4" fill="currentColor" opacity=".08"/><g id="mat">';
+  for(let c=0;c<5;c++)for(let x=0;x<5;x++)for(let y=0;y<7;y++)s+=box((149.6+c*21+x*3.4).toFixed(1),(97.4+y*3.5).toFixed(1),2.9,3);
+  s+='</g><g id="deg">'+[0,1,2].map(i=>seg7(119+i*53,141,43,76,10.5)).join('')+'<circle id="dc" cx="284" cy="150" r="6" fill="none" stroke="currentColor" stroke-width="4.4"/></g>';
+  s+='<g id="clk">'+[92,144,212,264].map(x=>seg7(x,141,43,76,10.5)).join('')+box(196.5,161,8,9)+box(196.5,190,8,9)+'</g>';
+  s+='<g id="sml">'+[139,160,193,214].map(x=>seg7(x,233,16,30,4.4,.7)).join('')+box(182.6,240,4,4.6)+box(182.6,251,4,4.6)+'</g>';
+  s+='<text class="lbl" id="lT" x="242" y="262">GER</text><text class="lbl" id="lH" x="200" y="289" text-anchor="middle">YATAY TUT</text>';
+  $('lowerIn').innerHTML=s;
+
+  $('fill').innerHTML=Array.from({length:14},(_,i)=>box(60,320.8-i*20,280,18.4)).join('');
+
+  let r='<circle cx="200" cy="200" r="184" fill="#222427"/><circle cx="200" cy="200" r="184" fill="none" stroke="#4a4d51" stroke-width="1.5"/>';
+  for(let a=0;a<360;a+=5)if(a%45)r+=`<path class="${a%10?'t':'t2'}" d="M200 ${a%10?22:20}V${a%10?28:32}" transform="rotate(${a} 200 200)"/>`;
+  ['K','KD','D','GD','G','GB','B','KB'].forEach((n,i)=>r+=`<text class="${i?'':'n'}" x="200" y="${i?42:43}" transform="rotate(${i*45} 200 200)">${n}</text>`);
+  $('ring').innerHTML=r;
+
+  const blade=(a,r1,r2,w)=>`<path class="blade" d="M${200-w} ${200-r1}H${200+w}L${200+w*.28} ${200-r2}H${200-w*.28}Z" transform="rotate(${a} 200 200)"/>`;
+  $('hands').innerHTML='<g id="nesw">'+blade(0,122,34,6)+blade(-9,122,62,4)+blade(9,122,62,4)+blade(90,122,76,4)+blade(180,122,76,4)+blade(270,122,76,4)+'</g><path id="tg" class="mark off" d="M200 78L187 102H213Z"/><path id="sp" class="blade off" d="M200 74L213 91L200 108L187 91Z"/>';
+}
+const els=i=>[...$(i).querySelectorAll('.s')];
+const L={cnt:els('cnt'),mat:els('mat'),deg:els('deg'),clk:els('clk'),sml:els('sml'),fill:els('fill')};
+const on=(e,v)=>{if(e._v!==v){e._v=v;e.classList.toggle('on',v)}};
+const attr=(e,k,v)=>{if(e['_'+k]!==v){e['_'+k]=v;e.setAttribute(k,v)}};
+const digit=(list,k,v)=>{for(let i=0;i<7;i++)on(list[k*7+i],v>=0&&!!(DIG[v]>>i&1))};
+function matrix(t){attr($('mat'),'transform',`translate(${t.length&&t.length%2===0?-10.5:0} 0)`);t=t.padStart(Math.ceil((5+t.length)/2)).padEnd(5);
+  for(let c=0;c<5;c++){const f=FONT[t[c]]||FONT[' '];for(let x=0;x<5;x++){const b=parseInt(f.substr(x*2,2),16);for(let y=0;y<7;y++)on(L.mat[c*35+x*7+y],!!(b>>y&1))}}}
+const text=(e,v)=>{if(e._t!==v)e.textContent=e._t=v};
+
+/* ---------- Sensör ---------- */
+let run=false,demo=false,end=0,vec=null,shown=null,acc=null,tilt=0,rel=false,lean=[0,0],timer=0,raf=0,last=0,lock=null,note='',course=false;
+const angle=()=>screen.orientation?.angle??window.orientation??0;
+/* Ekranın üst kenarının baktığı yön. Telefon dikleşince arka yüzün baktığı yöne geçer. */
+function headingFrom(al,be,ga,sc){
+  const cA=Math.cos(al*R),sA=Math.sin(al*R),cB=Math.cos(be*R),sB=Math.sin(be*R),cG=Math.cos(ga*R),sG=Math.sin(ga*R),c=Math.cos(sc*R),s=Math.sin(sc*R);
+  const ux=[cA*cG-sA*sB*sG,cG*sA+cA*sB*sG,-cB*sG],uy=[-cB*sA,cA*cB,sB],up=ux.map((v,i)=>v*s+uy[i]*c),bk=[-cA*sG-cG*sA*sB,-sA*sG+cA*cG*sB];
+  const w=Math.min(1,Math.max(0,(up[2]-.64)/.2)),n1=Math.hypot(up[0],up[1])||1,n2=Math.hypot(...bk)||1;
+  return mod(Math.atan2((1-w)*up[0]/n1+w*bk[0]/n2,(1-w)*up[1]/n1+w*bk[1]/n2)/R);
+}
+function onEvent(e){
+  if(!run||demo)return;
+  let h=null;
+  if(typeof e.webkitCompassHeading==='number'&&!isNaN(e.webkitCompassHeading)){
+    if(e.webkitCompassHeading>=0)h=mod(e.webkitCompassHeading+angle());
+    acc=e.webkitCompassAccuracy??null;
+  }else if(e.alpha!=null&&(e.absolute||e.type==='deviceorientationabsolute'))h=headingFrom(e.alpha,e.beta||0,e.gamma||0,angle());
+  else if(e.alpha!=null)rel=true;
+  if(e.beta!=null){tilt=Math.acos(Math.cos(e.beta*R)*Math.cos((e.gamma||0)*R))/R;lean=[Math.sin((e.gamma||0)*R),Math.sin(e.beta*R)]}
+  if(h!=null){feed(h);if(!cfg.used){cfg.used=true;store()}}
+}
+function feed(h){
+  const now=performance.now(),k=vec?1-Math.exp(-(now-last)/140):1;last=now;
+  const x=Math.cos(h*R),y=Math.sin(h*R);
+  vec=vec?[vec[0]+(x-vec[0])*k,vec[1]+(y-vec[1])*k]:[x,y];
+}
+const mag=()=>vec?mod(Math.atan2(vec[1],vec[0])/R):null;
+
+/* Ölçüm ve kayıt sırasında ekran kapanmasın */
+function awake(){
+  const want=run||saving;
+  if(want&&!lock&&!document.hidden&&navigator.wakeLock){
+    lock='bekliyor';
+    navigator.wakeLock.request('screen').then(l=>{lock=l;l.onrelease=()=>{if(lock===l)lock=null};if(!run&&!saving)awake()}).catch(()=>{lock=null});
+  }else if(!want&&lock?.release){lock.release().catch(()=>{});lock=null}
+}
+const autostart=()=>{if(cfg.auto&&cfg.used&&!run&&!saving&&!document.hidden&&!document.querySelector('dialog[open]'))start(true)};
+let away=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return void(away=Date.now());
+  if(run&&!cfg.cont&&Date.now()>=end)stop();
+  awake();paint();if(Date.now()-away>3000)autostart();
+});
+
+/* ---------- Yer belleği ---------- */
+const geo=window.claude?.use?null:navigator.geolocation; // Claude sayfasında konum kapalı
+let watch=null,way=null,geoErr='',saving=null,saved=false,said='';
+/* a noktasından b noktasına uzaklık (m) ve gerçek kuzeye göre yön */
+function toward(a,b){
+  const p1=a.lat*R,p2=b.lat*R,dl=(b.lon-a.lon)*R,q=Math.sin((p2-p1)/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
+  return{m:2*6371008.8*Math.asin(Math.sqrt(q)),b:mod(Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl))/R)};
+}
+const point=p=>({lat:p.coords.latitude,lon:p.coords.longitude,acc:Math.round(p.coords.accuracy),t:Date.now()});
+/* Dururken gelen konumların ortalaması alınır; yürürken son konum olduğu gibi kullanılır. */
+let still=null;
+function settle(a,speed){
+  const move=still&&toward(still.avg,a).m>Math.max(5,1.5*a.acc);
+  if(speed==null||speed>.4||move)still=null;
+  if(speed==null||speed>.4)return a;
+  still??={list:[]};still.list=[...still.list.slice(-29),a];
+  return still.avg={...mean(still.list),t:a.t};
+}
+/* Hassas ölçümlere daha çok ağırlık veren ortalama. GPS hataları birbirine bağlı olduğundan hata payı küçültülmez. */
+function mean(list){
+  const best=Math.min(...list.map(a=>a.acc)),l=list.filter(a=>a.acc<=Math.max(best*1.5,best+2)),o=l[0];
+  let w=0,la=0,lo=0,ac=0;
+  for(const a of l){const k=1/Math.max(a.acc,1)**2;w+=k;la+=k*a.lat;lo+=k*diff(a.lon-o.lon);ac+=k*a.acc}
+  return{lat:la/w,lon:diff(o.lon+lo/w),acc:Math.max(1,Math.round(ac/w)),t:l[l.length-1].t,n:l.length};
+}
+function track(){
+  const want=run&&!demo&&cfg.spot&&geo;
+  if(want&&watch==null){
+    geoErr='';still=null;
+    watch=geo.watchPosition(p=>{if(!cfg.spot)return;geoErr='';const a=settle(point(p),p.coords.speed);way={...toward(a,cfg.spot),acc:Math.round(Math.hypot(a.acc,cfg.spot.acc)),t:a.t,dec:declination(a.lat,a.lon,yearNow())}},
+      e=>{geoErr=e.code===1?'konum izni yok, telefon ayarlarından aç.':''},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  }else if(!want&&watch!=null){geo.clearWatch(watch);watch=way=null}
+}
+/* İlk kullanılabilir ölçüm hemen saklanır, 45 saniye boyunca iyileştirilir. Süre konum gelince başlar, sayfa arkadayken durur. */
+const SAVE=45000,WAIT=60000;
+function saveSpot(){
+  if(run)stop();
+  const s=saving={list:[],t0:Date.now(),seen:Date.now(),from:0,kept:true};said=note='';saved=false;
+  $('demo').hidden=true;
+  s.done=bad=>{
+    if(saving!==s)return;
+    saving=null;geo.clearWatch(s.id);clearInterval(s.tick);awake();
+    fill();
+    if(cfg.spot){saved=s;navigator.vibrate?.(250);navigator.storage?.persist?.().catch(()=>{})}
+    else if(s.list.length)said='Yer kaydedilmedi: konum çok kaba. Telefon ayarlarında tarayıcı için kesin konumu aç.';
+    else said=bad||'Yer kaydedilemedi: konum bulunamadı. Gökyüzünü gören açık bir yerde yeniden dene.';
+    paint();
+  };
+  s.id=geo.watchPosition(p=>{
+    if(saving!==s)return;
+    s.list.push(point(p));const m=mean(s.list);
+    if(m.acc<=100){cfg.spot=m;cfg.lead='spot';s.kept=store();s.from||=Date.now()}
+    paint();
+  },e=>{if(e.code===1)s.done('Yer kaydedilemedi: konum izni verilmedi.')},{enableHighAccuracy:true,maximumAge:0,timeout:WAIT});
+  s.tick=setInterval(()=>{
+    if(document.hidden)return;
+    const now=Date.now(),gap=now-s.seen;s.seen=now;
+    if(gap>1500){s.t0+=gap;if(s.from)s.from+=gap}
+    if(s.from?now-s.from>=SAVE:now-s.t0>=WAIT)s.done();else paint();
+  },200);
+  awake();paint();
+}
+const dist=m=>m<1000?`${Math.round(m)} m`:`${nf(m/1000,m<10000?1:0)} km`;
+
+/* Claude sayfası içinde sensör izni ayrıca istenir; kendi adresinde bu kısım devre dışıdır. */
+let perms=null,mstate='granted';
+const readState=async()=>{try{mstate=await perms.state('motion')}catch{}return mstate};
+if(window.claude?.use)window.claude.use('permissions').then(p=>{perms=p;if(p)readState()}).catch(()=>{});
+
+/* auto: sayfa açılınca sessizce dener, izin yoksa uyarı göstermeden bekler */
+async function start(auto){
+  if(!auto)note='';
+  if(perms&&mstate!=='granted'){
+    if(auto)return;
+    try{await perms.request(['motion'])}catch{}
+    if(await readState()!=='granted')return fail('claude');
+  }
+  const D=window.DeviceOrientationEvent;
+  if(!D)return auto||fail('none');
+  let ok='granted';
+  if(D.requestPermission)try{ok=await D.requestPermission(true)}catch{ok='error'} // true: manyetik kuzeye göre mutlak yön (Chrome)
+  if(run||saving||auto&&ok!=='granted')return;
+  if(ok==='denied')return fail('denied');
+  begin(false);
+  addEventListener('deviceorientationabsolute',onEvent);addEventListener('deviceorientation',onEvent);
+  timer=setTimeout(()=>{if(run&&!demo&&!vec)auto?stop():fail(rel?'rel':ok==='error'?'denied':'none')},2000);
+}
+function begin(d){
+  demo=d;run=true;saved=false;note=said='';vec=shown=acc=null;rel=false;tilt=0;lean=[0,0];end=Date.now()+60000;
+  $('demo').hidden=true;track();
+  awake();
+  cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);paint();
+}
+function stop(){
+  run=false;demo=false;clearTimeout(timer);cancelAnimationFrame(raf);
+  removeEventListener('deviceorientationabsolute',onEvent);removeEventListener('deviceorientation',onEvent);
+  vec=null;awake();track();paint();
+}
+const WHY={
+  none:'Bu cihazda pusula sensörü bulunamadı. Sayfayı telefonunda Safari veya Chrome ile aç.',
+  rel:'Bu tarayıcı kuzeyi vermiyor, yalnız dönüşü bildiriyor. Android’de Chrome, iPhone’da Safari ile aç.',
+  denied:'Sensör izni verilmedi. Sayfayı yenile ve başlatınca çıkan hareket sensörü iznini onayla.',
+  claude:'Burada sensör izni yok. Bağlantıyı Claude uygulamasında değil, Safari veya Chrome’da aç ve izin ver.'};
+function fail(k){stop();note=WHY[k];$('demo').hidden=false;paint()}
+
+/* ---------- Ekranı güncelle ---------- */
+const DAY=['PZ','PT','SA','ÇA','PE','CU','CT'];
+function frame(t){
+  if(!run)return;
+  if(demo)feed(mod(312+70*Math.sin(t/5200)+9*Math.sin(t/900)));
+  if(!cfg.cont&&Date.now()>=end){note='Ölçüm bitti. Yeniden başlatabilirsin.';return stop()}
+  paint();raf=requestAnimationFrame(frame);
+}
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+function paint(){
+  const now=new Date(),live=run&&vec,h=live?mod(mag()+shift()):0;
+  if(live&&(shown==null||Math.abs(diff(h-shown))>.7))shown=Math.round(h)%360;
+  const rec=saving||saved,part=saved?1:saving?.from?Math.min(.99,(Date.now()-saving.from)/SAVE):0;
+  L.fill.forEach((e,i)=>on(e,!!rec&&i<Math.round(part*14)));$('dc').classList.toggle('off',!live);
+  $('deg').classList.toggle('off',!live&&!rec);$('sml').classList.toggle('off',!run);$('clk').classList.toggle('off',!!live||!!rec);
+  const hh=now.getHours(),mm=now.getMinutes(),t4=[hh/10|0,hh%10,mm/10|0,mm%10];
+  const poor=acc!=null&&(acc<0||acc>25);
+  if(live){
+    [shown/100|0,(shown/10|0)%10,shown%10].forEach((v,i)=>digit(L.deg,i,v));
+    t4.forEach((v,i)=>digit(L.sml,i,v));on(L.sml[28],true);on(L.sml[29],true);
+    matrix(SHORT[sector(shown)]);
+  }else if(rec){
+    const p=Math.round(part*100);
+    [p>99?1:-1,p>9?(p/10|0)%10:-1,p%10].forEach((v,i)=>digit(L.deg,i,v));
+    matrix(saved?'TAMAM':'KAYIT');
+    text($('dir'),saved?'Kaydedildi':saving.from?'Yer kaydediliyor':'Konum aranıyor');
+    text($('info'),saved?`Hata payı ±${cfg.spot.acc} m. `+(!saved.kept?'Bu tarayıcı kaydı saklamıyor, sayfayı kapatma.':cfg.spot.acc>8?'Açık alanda yeniden kaydedersen daha doğru olur.':'Sayfayı kapatabilirsin, dönüşte pusulayı başlat.')
+      :saving.from?`Telefonu bu noktada sabit tut, sayfadan çıkma. ${Math.ceil((SAVE-(Date.now()-saving.from))/1000)} sn kaldı, hata payı ±${cfg.spot.acc} m.`:'Telefonu gökyüzünü görecek şekilde bu noktada sabit tut.');
+  }else{
+    t4.forEach((v,i)=>digit(L.clk,i,v));on(L.clk[28],true);on(L.clk[29],true);
+    matrix(run?'':DAY[now.getDay()]+' '+String(now.getDate()).padStart(2,'0'));
+    text($('dir'),run?'Yön aranıyor':'Pusula hazır');
+    text($('info'),run?'Sensör okunuyor.':note||'Telefonu avucunda yatay tut ve başlat. Ölçüm '+(cfg.cont?'sen durdurana kadar':'60 saniye')+' sürer.');
+  }
+  const left=run?(cfg.cont?60:Math.max(0,Math.ceil((end-Date.now())/1000))):0;
+  L.cnt.forEach((e,i)=>on(e,rec?i<part*60:run&&i<left));
+  $('lT').classList.toggle('on',!!live&&cfg.north==='t');
+  $('lH').classList.toggle('on',!!live&&tilt>40);
+  $('upper').classList.toggle('off',!live);
+  attr($('ring'),'transform',`rotate(${live?(-h).toFixed(2):0} 200 200)`);
+  if(live){
+    attr($('nesw'),'transform',`rotate(${-Math.round(h/3)*3} 200 200)`);           // LCD parçaları 3°’lik adımlarla yanar
+    const px=calm.matches?0:lean[0]*7,py=calm.matches?0:lean[1]*7;                   // üst cam, alt camın üzerinde hafifçe kayar
+    attr($('par'),'transform',`translate(${px.toFixed(1)} ${(-py).toFixed(1)})`);
+    attr($('handShade'),'transform',`translate(${(3-px*.5).toFixed(1)} ${(4+py*.5).toFixed(1)})`);
+  }
+  attr($('shade'),'transform','translate(2 2.6)');
+  /* Hedef yön (üçgen) ve kayıtlı yer (baklava). Üstteki büyük yazı seçili olana yönlendirir. */
+  const aim=(e,deg)=>{e.classList.toggle('off',deg==null);if(live&&deg!=null)attr(e,'transform',`rotate(${Math.round((deg-h)/3)*3} 200 200)`)};
+  const name=deg=>`${Math.round(deg)%360}° ${SHORT[sector(deg)]}`,lines=[];
+  const spot=cfg.spot&&!demo?cfg.spot:null,tg=cfg.target==null?null:mod(cfg.target+shift());
+  const sp=way&&!saving?mod(way.b-way.dec+shift()):null,old=way?Math.round((Date.now()-way.t)/1000):0,near=!!way&&way.m<=Math.max(10,way.acc);
+  aim($('tg'),tg);aim($('sp'),sp);
+  const lead=spot&&tg!=null?cfg.lead:spot?'spot':tg!=null?'target':'',to=lead==='spot'?(old>20?null:sp):lead==='target'?tg:null;
+  if(tg!=null)lines.push(`Hedef yön ${name(tg)}.`);
+  if(rec);
+  else if(spot&&run)lines.push('Kayıtlı yer'+(geoErr?': '+geoErr:!way?': konum aranıyor.':` ${dist(way.m)}, ${name(sp)}.`+(way.m<150?` Hata payı ±${way.acc} m.`:'')+(old>20?` Konum ${old} sn önce alındı.`:'')));
+  else if(said)lines.push(said);
+  else if(spot&&!run)lines.push('Kayıtlı yer var. Başlatınca yönünü ve uzaklığını gösterir.');
+  if(live){
+    const d=to==null?null:Math.round(diff(to-shown)),was=course;
+    course=d!=null&&!poor&&Math.abs(d)<=(course?8:4);                               // 4° içinde tutar, 8° sapınca bırakır
+    if(course&&!was)navigator.vibrate?.(80);
+    const turn=d==null?'':course?'Doğru yön, düz ilerle':`${Math.abs(d)}° ${d>0?'sağa':'sola'} dön`,close=near&&lead==='spot'&&d!=null;
+    text($('dir'),poor?'Yön güvenilir değil':close?'Çok yakınsın, çevrene bak':turn||LONG[sector(shown)]);
+    text($('info'),demo?'Örnek gösterim, gerçek yön değil.':poor?'Telefonu havada birkaç kez 8 çizer gibi döndür.':
+      (turn?(close?course?'Tam karşında':`${Math.abs(d)}° ${d>0?'sağında':'solunda'}`:LONG[sector(shown)])+', ':'')+(cfg.north==='t'?`${turn?'g':'G'}erçek kuzeye göre, sapma ${nf(Math.abs(cfg.decl))}° ${cfg.decl<0?'batı':'doğu'}.`:`${turn?'m':'M'}anyetik kuzeye göre.`)+(acc!=null?` ±${Math.round(acc)}°`:''));
+    $('dir').classList.toggle('guide',!!turn||poor);
+  }else{course=false;$('dir').classList.remove('guide')}
+  text($('goal'),lines.join('\n'));
+  $('lead').hidden=!(spot&&tg!=null&&!saving);
+  text($('spot'),saving?'Vazgeç':cfg.spot?'Yeri sil':'Yeri kaydet');
+  $('text').style.minHeight=54+24*(2+(tg!=null)+(rec?1:spot||said?1:0))+'px'; // satır sayısı değişince saat zıplamasın
+  text($('go'),saving?'Erken bitir':run?(cfg.cont||!live?'Durdur':`Durdur (${left} sn)`):'Pusulayı başlat');$('go').disabled=!!saving&&!saving.from;
+  text($('save'),cfg.target==null?'Yönü kaydet':'Hedefi sil');
+  $('save').disabled=!!saving||cfg.target==null&&!live;
+}
+setInterval(()=>{if(!run)paint()},1000);
+
+/* ---------- Düğmeler ---------- */
+let busy=false;
+$('go').onclick=async()=>{if(busy)return;if(saving)return saving.done();saved=false;if(run)return note='',stop();busy=true;try{await start()}finally{busy=false}};
+$('demo').onclick=()=>{note='';saved=false;begin(true)};
+/* Siste yanlış dokunuş kaydı yok etmesin: silmeden önce sorulur. */
+function ask(t,p,label,yes){text($('askT'),t);text($('askP'),p);text($('askYes'),label);$('askYes').onclick=()=>{$('ask').close();yes();store();paint()};$('ask').showModal()}
+$('askNo').onclick=()=>$('ask').close();
+$('save').onclick=()=>{
+  if(cfg.target!=null)return ask('Hedef yön silinsin mi?','Kaydettiğin yön geri getirilemez.','Hedefi sil',()=>{cfg.target=null});
+  if(vec){cfg.target=mod(shown-shift());cfg.lead='target';store();fill();paint()}
+};
+$('spot').onclick=()=>{
+  if(saving){const s=saving;saving=null;geo.clearWatch(s.id);clearInterval(s.tick);cfg.spot=null;store();awake();return paint()}
+  if(cfg.spot)return ask('Kayıtlı yer silinsin mi?','Silersen pusula seni bu noktaya geri yönlendiremez.','Yeri sil',()=>{cfg.spot=null;said='';saved=false;track()});
+  saveSpot();
+};
+const declText=()=>`${nf(Math.abs(cfg.decl))}° ${cfg.decl<0?'batı':'doğu'}`;
+function fill(msg){
+  $(cfg.north==='t'?'nt':'nm').checked=true;$('declBox').hidden=cfg.north!=='t';
+  $('decl').value=Math.abs(cfg.decl).toFixed(1);$('ew').value=cfg.decl<0?'-1':'1';
+  $('city').value=CITY.some(c=>c.n===cfg.place)?cfg.place:'';
+  $('target').value=cfg.target==null?'':Math.round(mod(cfg.target+shift()))%360;$('cont').checked=cfg.cont;$('auto').checked=cfg.auto;
+  document.getElementsByName('lead').forEach(r=>r.checked=r.value===cfg.lead);
+  const s=cfg.spot;$('spotBox').hidden=!s;
+  if(s)text($('spotInfo'),`${s.lat.toFixed(5)}, ${s.lon.toFixed(5)} (±${s.acc} m), ${new Date(s.t).toLocaleString('tr-TR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}`);
+  text($('declMsg'),msg||(cfg.place?`${cfg.place} için ${declText()}. NOAA WMM2025 modeliyle bugünün tarihine göre hesaplandı.`:'İl seç, konumunu kullan ya da sapmayı elle yaz.'));
+}
+const setDecl=(d,place,msg)=>{cfg.decl=Math.round(d*10)/10;cfg.place=place;store();fill(msg);paint()};
+$('city').innerHTML='<option value="">İl seç</option>'+CITY.map(c=>`<option>${c.n}</option>`).join('');
+$('cfg').onclick=()=>{fill();$('sheet').showModal()};
+$('close').onclick=()=>$('sheet').close();
+$('sheet').onclick=e=>{if(e.target===$('sheet')){const r=$('sheet').getBoundingClientRect();if(e.clientY<r.top||e.clientX<r.left||e.clientX>r.right)$('sheet').close()}};
+document.getElementsByName('north').forEach(r=>r.onchange=()=>{cfg.north=r.value;store();fill();paint()});
+$('city').onchange=e=>{const c=CITY.find(c=>c.n===e.target.value);if(c)setDecl(declination(c.a,c.o,yearNow()),c.n);else{cfg.place='';store();fill()}};
+$('decl').onchange=$('ew').onchange=()=>{const v=Math.min(180,Math.abs(parseFloat($('decl').value)||0));setDecl(v*+$('ew').value,'')};
+$('target').onchange=e=>{const v=parseFloat(e.target.value);cfg.target=isNaN(v)?null:mod(v-shift());if(cfg.target!=null)cfg.lead='target';store();fill();paint()};
+$('cont').onchange=e=>{cfg.cont=e.target.checked;end=Date.now()+60000;store();paint()};
+document.getElementsByName('lead').forEach(r=>r.onchange=()=>{cfg.lead=r.value;course=false;store();paint()});
+$('auto').onchange=e=>{cfg.auto=e.target.checked;store()};
+$('gps').onclick=()=>{
+  text($('declMsg'),'Konum alınıyor.');
+  const no=()=>text($('declMsg'),'Konum alınamadı. Listeden il seç ya da sapmayı elle yaz.');
+  geo.getCurrentPosition(p=>setDecl(declination(p.coords.latitude,p.coords.longitude,yearNow(),(p.coords.altitude||0)/1000),'Konumun'),no,{timeout:15000,maximumAge:3.6e6});
+};
+if(!geo)$('gps').hidden=$('spot').hidden=true;
+
+fill();paint();autostart();
+if('serviceWorker'in navigator&&window.top===window&&isSecureContext&&!window.claude)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
